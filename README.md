@@ -1,6 +1,6 @@
-# 🎹 mcp-cli — Programmatically use MCP without an agent
+# 🎹 mcee — Programmatically use MCP without an agent
 
-`MCP_USE_ANONYMIZED_TELEMETRY=false uv run main.py`
+`uvx mcee`
 
 
 # Example
@@ -13,10 +13,10 @@ Here are the ticket numbers for the most recent 5 tickets in the optimize triage
 claude -p   2.75s user 0.94s system 21% cpu 17.544 total
 ```
 
-Shortcut using mcp-cli 🏎️
+Shortcut using mcee 🏎️
 
 ```
-%  time MCP_USE_ANONYMIZED_TELEMETRY=false uv run main.py
+%  time uvx mcee
 OPTI-3512: Investigate ...
 MCP_USE_ANONYMIZED_TELEMETRY=false uv run main.py  0.45s user 0.07s system 16% cpu 3.175 total
 ```
