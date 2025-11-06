@@ -52,9 +52,11 @@ async def main():
 
     issues = json.loads(result.content[0].text)
 
-    await client.close_all_sessions()
+    for issue in issues:
+        print(f"{issue['identifier']}: {issue['title']}")
+        print(f"  URL: {issue['url']}")
 
-    print(issues)
+    await client.close_all_sessions()
 
 
 asyncio.run(main())
