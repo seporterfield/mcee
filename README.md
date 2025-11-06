@@ -1,4 +1,4 @@
-# 🎹 mcee — Programmatically use MCP without an agent
+# 🎤 mcee — Programmatically use MCP without an agent
 
 Get started by running `mcee <server> --help` on an installed mcp server.
 `uv run mcee notion --help`
