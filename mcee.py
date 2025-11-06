@@ -78,9 +78,18 @@ def parse_arguments(args):
         if arg.startswith("--"):
             if "=" in arg:
                 key, value = arg[2:].split("=", 1)
-                parsed[key] = (
-                    json.loads(value) if value.startswith(("[", "{", '"')) else value
-                )
+                # Try to parse as JSON first (handles arrays, objects, strings)
+                if value.startswith(("[", "{", '"')):
+                    parsed[key] = json.loads(value)
+                # Try to parse as number
+                elif value.replace(".", "", 1).replace("-", "", 1).isdigit():
+                    parsed[key] = int(value) if "." not in value else float(value)
+                # Try to parse as boolean
+                elif value.lower() in ("true", "false"):
+                    parsed[key] = value.lower() == "true"
+                # Keep as string
+                else:
+                    parsed[key] = value
             else:
                 parsed[arg[2:]] = True
     return parsed
