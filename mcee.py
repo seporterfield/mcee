@@ -24,17 +24,19 @@ def print_error(message):
     print(f"Error: {message}", file=sys.__stderr__)
 
 
-def load_linear_credentials():
+def load_mcp_credentials(server_group):
     credentials_path = Path.home() / ".claude" / ".credentials.json"
     with open(credentials_path) as f:
         credentials = json.load(f)
 
     mcp_oauth = credentials["mcpOAuth"]
     for key, value in mcp_oauth.items():
-        if "linear" in key.lower():
-            return value
+        if server_group in key.lower():
+            # Extract server name from key (format: "linear-server|56dfde...")
+            server_name = key.split("|")[0]
+            return server_name, value
 
-    raise ValueError("No Linear credentials found")
+    raise ValueError(f"No {server_group} credentials found")
 
 
 async def get_all_tools(session):
@@ -42,22 +44,32 @@ async def get_all_tools(session):
     return {tool.name for tool in tools}
 
 
-def print_usage(available_tools=None):
-    tools_list = (
-        "\n".join(f"  {tool}" for tool in sorted(available_tools))
-        if available_tools
-        else "  (Connect to see available commands)"
-    )
-    print_message(
-        "Usage: uv run mcee <command> [options]\n"
-        "\n"
-        "Available commands:\n"
-        f"{tools_list}\n"
-        "\n"
-        "Example: uv run mcee get-issue --id=OPT-123\n"
-        "\n"
-        "Use --help with any command to see its specific parameters"
-    )
+def print_usage(server_group=None, available_tools=None):
+    if server_group:
+        tools_list = (
+            "\n".join(f"  {tool}" for tool in sorted(available_tools))
+            if available_tools
+            else "  (Connect to see available commands)"
+        )
+        print_message(
+            f"Usage: uv run mcee {server_group} <command> [options]\n"
+            "\n"
+            "Available commands:\n"
+            f"{tools_list}\n"
+            "\n"
+            f"Example: uv run mcee {server_group} get-issue --id=OPT-123\n"
+            "\n"
+            "Use --help with any command to see its specific parameters"
+        )
+    else:
+        print_message(
+            "Usage: uv run mcee <server_group> <command> [options]\n"
+            "\n"
+            "Example: uv run mcee linear get-issue --id=OPT-123\n"
+            "         uv run mcee linear --help\n"
+            "\n"
+            "<server_group> should match an MCP server in your credentials (e.g., 'linear', 'notion')"
+        )
 
 
 def parse_arguments(args):
@@ -79,16 +91,43 @@ async def main():
         print_usage()
         sys.exit(1)
 
-    command = sys.argv[1]
-    arguments = parse_arguments(sys.argv[2:])
+    server_group = sys.argv[1]
 
-    linear_creds = load_linear_credentials()
+    if len(sys.argv) < 3:
+        try:
+            server_name, server_creds = load_mcp_credentials(server_group)
+        except ValueError as e:
+            print_error(str(e))
+            print_usage()
+            sys.exit(1)
+        config = {
+            "mcpServers": {
+                server_name: {
+                    "url": server_creds["serverUrl"],
+                    "headers": {
+                        "Authorization": f"Bearer {server_creds['accessToken']}"
+                    },
+                }
+            }
+        }
+        client = MCPClient.from_dict(config)
+        await client.create_all_sessions()
+        session = client.get_session(server_name)
+        available_tools = await get_all_tools(session)
+        await client.close_all_sessions()
+        print_usage(server_group, available_tools)
+        sys.exit(1)
+
+    command = sys.argv[2]
+    arguments = parse_arguments(sys.argv[3:])
+
+    server_name, server_creds = load_mcp_credentials(server_group)
 
     config = {
         "mcpServers": {
-            "linear": {
-                "url": linear_creds["serverUrl"],
-                "headers": {"Authorization": f"Bearer {linear_creds['accessToken']}"},
+            server_name: {
+                "url": server_creds["serverUrl"],
+                "headers": {"Authorization": f"Bearer {server_creds['accessToken']}"},
             }
         }
     }
@@ -96,16 +135,16 @@ async def main():
     if is_global_help:
         client = MCPClient.from_dict(config)
         await client.create_all_sessions()
-        session = client.get_session("linear")
+        session = client.get_session(server_name)
         available_tools = await get_all_tools(session)
         await client.close_all_sessions()
-        print_usage(available_tools)
+        print_usage(server_group, available_tools)
         sys.exit(0)
 
     client = MCPClient.from_dict(config)
     await client.create_all_sessions()
 
-    session = client.get_session("linear")
+    session = client.get_session(server_name)
 
     is_command_help = arguments.get("help")
     if is_command_help:
