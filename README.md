@@ -1,6 +1,6 @@
 # 🎹 mcee — Programmatically use MCP without an agent
 
-`uvx mcee`
+`uv run mcee list-teams`
 
 
 # Example
