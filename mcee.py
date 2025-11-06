@@ -43,15 +43,21 @@ async def get_all_tools(session):
 
 
 def print_usage(available_tools=None):
-    print_message("Usage: uv run mcee <command> [options]")
-    print_message("\nAvailable commands:")
-    if available_tools:
-        for tool in sorted(available_tools):
-            print_message(f"  {tool}")
-    else:
-        print_message("  (Connect to see available commands)")
-    print_message("\nExample: uv run mcee get-issue --id=OPT-123")
-    print_message("\nUse --help with any command to see its specific parameters")
+    tools_list = (
+        "\n".join(f"  {tool}" for tool in sorted(available_tools))
+        if available_tools
+        else "  (Connect to see available commands)"
+    )
+    print_message(
+        "Usage: uv run mcee <command> [options]\n"
+        "\n"
+        "Available commands:\n"
+        f"{tools_list}\n"
+        "\n"
+        "Example: uv run mcee get-issue --id=OPT-123\n"
+        "\n"
+        "Use --help with any command to see its specific parameters"
+    )
 
 
 def parse_arguments(args):
@@ -119,10 +125,14 @@ async def main():
         tool_schema = next((t for t in tools if t.name == command), None)
 
         if tool_schema:
-            print_message(f"Tool: {command}")
-            print_message(f"\nDescription: {tool_schema.description}")
-            print_message("\nInput Schema:")
-            print_message(json.dumps(tool_schema.inputSchema, indent=2))
+            print_message(
+                f"Tool: {command}\n"
+                "\n"
+                f"Description: {tool_schema.description}\n"
+                "\n"
+                "Input Schema:\n"
+                f"{json.dumps(tool_schema.inputSchema, indent=2)}"
+            )
         else:
             print_error(f"Tool schema not found for '{command}'")
 
