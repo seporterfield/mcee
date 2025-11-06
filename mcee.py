@@ -82,27 +82,6 @@ async def main():
     command = sys.argv[1]
     arguments = parse_arguments(sys.argv[2:])
 
-    is_global_help = command in ["--help", "-h", "help"]
-    if is_global_help:
-        linear_creds = load_linear_credentials()
-        config = {
-            "mcpServers": {
-                "linear": {
-                    "url": linear_creds["serverUrl"],
-                    "headers": {
-                        "Authorization": f"Bearer {linear_creds['accessToken']}"
-                    },
-                }
-            }
-        }
-        client = MCPClient.from_dict(config)
-        await client.create_all_sessions()
-        session = client.get_session("linear")
-        available_tools = await get_all_tools(session)
-        await client.close_all_sessions()
-        print_usage(available_tools)
-        sys.exit(0)
-
     linear_creds = load_linear_credentials()
 
     config = {
@@ -113,6 +92,15 @@ async def main():
             }
         }
     }
+    is_global_help = command in ["--help", "-h", "help"]
+    if is_global_help:
+        client = MCPClient.from_dict(config)
+        await client.create_all_sessions()
+        session = client.get_session("linear")
+        available_tools = await get_all_tools(session)
+        await client.close_all_sessions()
+        print_usage(available_tools)
+        sys.exit(0)
 
     client = MCPClient.from_dict(config)
     await client.create_all_sessions()
