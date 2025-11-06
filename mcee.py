@@ -15,8 +15,6 @@ from mcp_use import MCPClient
 logger = logging.getLogger("mcp_use")
 logger.disabled = True
 
-READ_ONLY_PREFIXES = ("list-", "get-", "search-")
-
 
 def print_message(message):
     print(message, file=sys.__stdout__)
@@ -39,24 +37,20 @@ def load_linear_credentials():
     raise ValueError("No Linear credentials found")
 
 
-async def get_read_only_tools(session):
+async def get_all_tools(session):
     tools = await session.list_tools()
-    return {
-        tool.name.replace("_", "-")
-        for tool in tools
-        if tool.name.replace("_", "-").startswith(READ_ONLY_PREFIXES)
-    }
+    return {tool.name.replace("_", "-") for tool in tools}
 
 
-def print_usage(read_only_tools=None):
-    print_message("Usage: uvx mcee <command> [options]")
-    print_message("\nAvailable read-only commands:")
-    if read_only_tools:
-        for tool in sorted(read_only_tools):
+def print_usage(available_tools=None):
+    print_message("Usage: uv run mcee <command> [options]")
+    print_message("\nAvailable commands:")
+    if available_tools:
+        for tool in sorted(available_tools):
             print_message(f"  {tool}")
     else:
         print_message("  (Connect to see available commands)")
-    print_message("\nExample: uvx mcee get-issue --id=OPT-123")
+    print_message("\nExample: uv run mcee get-issue --id=OPT-123")
     print_message("\nUse --help with any command to see its specific parameters")
 
 
@@ -75,15 +69,15 @@ def parse_arguments(args):
 
 
 async def main():
-    sys.stderr = open(os.devnull, "w")
-
     if len(sys.argv) < 2:
         print_usage()
         sys.exit(1)
 
     command = sys.argv[1]
+    arguments = parse_arguments(sys.argv[2:])
 
-    if command in ["--help", "-h", "help"]:
+    is_global_help = command in ["--help", "-h", "help"]
+    if is_global_help:
         linear_creds = load_linear_credentials()
         config = {
             "mcpServers": {
@@ -98,13 +92,12 @@ async def main():
         client = MCPClient.from_dict(config)
         await client.create_all_sessions()
         session = client.get_session("linear")
-        read_only_tools = await get_read_only_tools(session)
+        available_tools = await get_all_tools(session)
         await client.close_all_sessions()
-        print_usage(read_only_tools)
+        print_usage(available_tools)
         sys.exit(0)
 
     tool_name = command.replace("-", "_")
-    arguments = parse_arguments(sys.argv[2:])
 
     linear_creds = load_linear_credentials()
 
@@ -123,16 +116,9 @@ async def main():
     await client.create_all_sessions()
 
     session = client.get_session("linear")
-    read_only_tools = await get_read_only_tools(session)
 
-    if command not in read_only_tools:
-        print_error(f"Unknown or unsupported command '{command}'")
-        print_error("\nThis tool only supports read-only Linear operations.")
-        print_usage(read_only_tools)
-        await client.close_all_sessions()
-        sys.exit(1)
-
-    if "help" in arguments:
+    is_command_help = arguments.get("help")
+    if is_command_help:
         tools = await session.list_tools()
         tool_schema = next((t for t in tools if t.name == tool_name), None)
 
