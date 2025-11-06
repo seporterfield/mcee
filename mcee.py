@@ -127,7 +127,7 @@ async def main():
         if tool_schema:
             print_message(f"Tool: {command}")
             print_message(f"\nDescription: {tool_schema.description}")
-            print("\nInput Schema:")
+            print_message("\nInput Schema:")
             print_message(json.dumps(tool_schema.inputSchema, indent=2))
         else:
             print_error(f"Tool schema not found for '{command}'")
