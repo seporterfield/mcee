@@ -39,7 +39,7 @@ def load_linear_credentials():
 
 async def get_all_tools(session):
     tools = await session.list_tools()
-    return {tool.name.replace("_", "-") for tool in tools}
+    return {tool.name for tool in tools}
 
 
 def print_usage(available_tools=None):
@@ -97,17 +97,13 @@ async def main():
         print_usage(available_tools)
         sys.exit(0)
 
-    tool_name = command.replace("-", "_")
-
     linear_creds = load_linear_credentials()
 
     config = {
         "mcpServers": {
             "linear": {
                 "url": linear_creds["serverUrl"],
-                "headers": {
-                    "Authorization": f"Bearer {linear_creds['accessToken']}"
-                },
+                "headers": {"Authorization": f"Bearer {linear_creds['accessToken']}"},
             }
         }
     }
@@ -120,7 +116,7 @@ async def main():
     is_command_help = arguments.get("help")
     if is_command_help:
         tools = await session.list_tools()
-        tool_schema = next((t for t in tools if t.name == tool_name), None)
+        tool_schema = next((t for t in tools if t.name == command), None)
 
         if tool_schema:
             print_message(f"Tool: {command}")
@@ -134,7 +130,7 @@ async def main():
         sys.exit(0)
 
     try:
-        result = await session.call_tool(name=tool_name, arguments=arguments)
+        result = await session.call_tool(name=command, arguments=arguments)
 
         if result.content:
             for content_item in result.content:
