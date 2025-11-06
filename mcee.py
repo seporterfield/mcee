@@ -15,25 +15,7 @@ from mcp_use import MCPClient
 logger = logging.getLogger("mcp_use")
 logger.disabled = True
 
-READ_ONLY_TOOLS = {
-    "list-comments",
-    "list-cycles",
-    "get-document",
-    "list-documents",
-    "get-issue",
-    "list-issues",
-    "list-issue-statuses",
-    "get-issue-status",
-    "list-issue-labels",
-    "list-projects",
-    "get-project",
-    "list-project-labels",
-    "list-teams",
-    "get-team",
-    "list-users",
-    "get-user",
-    "search-documentation",
-}
+READ_ONLY_PREFIXES = ("list-", "get-", "search-")
 
 
 def print_message(message):
@@ -57,11 +39,23 @@ def load_linear_credentials():
     raise ValueError("No Linear credentials found")
 
 
-def print_usage():
+async def get_read_only_tools(session):
+    tools = await session.list_tools()
+    return {
+        tool.name.replace("_", "-")
+        for tool in tools
+        if tool.name.replace("_", "-").startswith(READ_ONLY_PREFIXES)
+    }
+
+
+def print_usage(read_only_tools=None):
     print_message("Usage: uvx mcee <command> [options]")
     print_message("\nAvailable read-only commands:")
-    for tool in sorted(READ_ONLY_TOOLS):
-        print_message(f"  {tool}")
+    if read_only_tools:
+        for tool in sorted(read_only_tools):
+            print_message(f"  {tool}")
+    else:
+        print_message("  (Connect to see available commands)")
     print_message("\nExample: uvx mcee get-issue --id=OPT-123")
     print_message("\nUse --help with any command to see its specific parameters")
 
@@ -90,17 +84,26 @@ async def main():
     command = sys.argv[1]
 
     if command in ["--help", "-h", "help"]:
-        print_usage()
+        linear_creds = load_linear_credentials()
+        config = {
+            "mcpServers": {
+                "linear": {
+                    "url": linear_creds["serverUrl"],
+                    "headers": {
+                        "Authorization": f"Bearer {linear_creds['accessToken']}"
+                    },
+                }
+            }
+        }
+        client = MCPClient.from_dict(config)
+        await client.create_all_sessions()
+        session = client.get_session("linear")
+        read_only_tools = await get_read_only_tools(session)
+        await client.close_all_sessions()
+        print_usage(read_only_tools)
         sys.exit(0)
 
     tool_name = command.replace("-", "_")
-
-    if command not in READ_ONLY_TOOLS:
-        print_error(f"Unknown or unsupported command '{command}'")
-        print_error("\nThis tool only supports read-only Linear operations.")
-        print_usage()
-        sys.exit(1)
-
     arguments = parse_arguments(sys.argv[2:])
 
     linear_creds = load_linear_credentials()
@@ -109,7 +112,9 @@ async def main():
         "mcpServers": {
             "linear": {
                 "url": linear_creds["serverUrl"],
-                "headers": {"Authorization": f"Bearer {linear_creds['accessToken']}"},
+                "headers": {
+                    "Authorization": f"Bearer {linear_creds['accessToken']}"
+                },
             }
         }
     }
@@ -118,11 +123,18 @@ async def main():
     await client.create_all_sessions()
 
     session = client.get_session("linear")
+    read_only_tools = await get_read_only_tools(session)
+
+    if command not in read_only_tools:
+        print_error(f"Unknown or unsupported command '{command}'")
+        print_error("\nThis tool only supports read-only Linear operations.")
+        print_usage(read_only_tools)
+        await client.close_all_sessions()
+        sys.exit(1)
 
     if "help" in arguments:
-        # Get the tool schema from the MCP server
         tools = await session.list_tools()
-        tool_schema = next((t for t in tools.tools if t.name == tool_name), None)
+        tool_schema = next((t for t in tools if t.name == tool_name), None)
 
         if tool_schema:
             print_message(f"Tool: {command}")
@@ -146,16 +158,7 @@ async def main():
         else:
             print_error("No content returned from the tool")
     except Exception as e:
-        error_msg = str(e)
-        print_error(f"Error: {error_msg}")
-
-        # If it's a parameter validation error, provide coaching
-        if "Invalid arguments" in error_msg or "-32602" in error_msg:
-            print_error("\nArguments must be provided in --key=value format.")
-            print_error(f"Example: uvx mcee {command} --param1=value1 --param2=value2")
-            print_error("\nFor detailed parameter information, run:")
-            print_error(f"  uvx mcee {command} --help")
-
+        print_error(str(e))
         sys.exit(1)
     finally:
         await client.close_all_sessions()
