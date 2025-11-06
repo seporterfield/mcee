@@ -36,6 +36,14 @@ READ_ONLY_TOOLS = {
 }
 
 
+def print_message(message):
+    print(message, file=sys.__stdout__)
+
+
+def print_error(message):
+    print(f"Error: {message}", file=sys.__stderr__)
+
+
 def load_linear_credentials():
     credentials_path = Path.home() / ".claude" / ".credentials.json"
     with open(credentials_path) as f:
@@ -50,12 +58,12 @@ def load_linear_credentials():
 
 
 def print_usage():
-    print("Usage: uvx mcee <command> [options]")
-    print("\nAvailable read-only commands:")
+    print_message("Usage: uvx mcee <command> [options]")
+    print_message("\nAvailable read-only commands:")
     for tool in sorted(READ_ONLY_TOOLS):
-        print(f"  {tool}")
-    print("\nExample: uvx mcee get-issue --id=OPT-123")
-    print("\nUse --help with any command to see its specific parameters")
+        print_message(f"  {tool}")
+    print_message("\nExample: uvx mcee get-issue --id=OPT-123")
+    print_message("\nUse --help with any command to see its specific parameters")
 
 
 def parse_arguments(args):
@@ -88,8 +96,8 @@ async def main():
     tool_name = command.replace("-", "_")
 
     if command not in READ_ONLY_TOOLS:
-        print(f"Error: Unknown or unsupported command '{command}'")
-        print("\nThis tool only supports read-only Linear operations.")
+        print_error(f"Unknown or unsupported command '{command}'")
+        print_error("\nThis tool only supports read-only Linear operations.")
         print_usage()
         sys.exit(1)
 
@@ -117,12 +125,12 @@ async def main():
         tool_schema = next((t for t in tools.tools if t.name == tool_name), None)
 
         if tool_schema:
-            print(f"Tool: {command}")
-            print(f"\nDescription: {tool_schema.description}")
-            print(f"\nInput Schema:")
-            print(json.dumps(tool_schema.inputSchema, indent=2))
+            print_message(f"Tool: {command}")
+            print_message(f"\nDescription: {tool_schema.description}")
+            print("\nInput Schema:")
+            print_message(json.dumps(tool_schema.inputSchema, indent=2))
         else:
-            print(f"Error: Tool schema not found for '{command}'")
+            print_error(f"Tool schema not found for '{command}'")
 
         await client.close_all_sessions()
         sys.exit(0)
@@ -134,19 +142,19 @@ async def main():
             for content_item in result.content:
                 if hasattr(content_item, "text"):
                     data = json.loads(content_item.text)
-                    print(json.dumps(data, indent=2))
+                    print_message(json.dumps(data, indent=2))
         else:
-            print("No content returned from the tool")
+            print_error("No content returned from the tool")
     except Exception as e:
         error_msg = str(e)
-        print(f"Error: {error_msg}", file=sys.__stderr__)
+        print_error(f"Error: {error_msg}")
 
         # If it's a parameter validation error, provide coaching
         if "Invalid arguments" in error_msg or "-32602" in error_msg:
-            print("\nArguments must be provided in --key=value format.", file=sys.__stderr__)
-            print(f"Example: uvx mcee {command} --param1=value1 --param2=value2", file=sys.__stderr__)
-            print(f"\nFor detailed parameter information, run:", file=sys.__stderr__)
-            print(f"  uvx mcee {command} --help", file=sys.__stderr__)
+            print_error("\nArguments must be provided in --key=value format.")
+            print_error(f"Example: uvx mcee {command} --param1=value1 --param2=value2")
+            print_error("\nFor detailed parameter information, run:")
+            print_error(f"  uvx mcee {command} --help")
 
         sys.exit(1)
     finally:
@@ -155,7 +163,3 @@ async def main():
 
 def main_cli():
     asyncio.run(main())
-
-
-if __name__ == "__main__":
-    main_cli()
